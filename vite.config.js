@@ -7,12 +7,6 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(async () => ({
   plugins: [react()],
 
-  build: {
-    rollupOptions: {
-      external: ["@tauri-apps/plugin-sql"],
-    },
-  },
-
   test: {
     environment: "node",
   },
