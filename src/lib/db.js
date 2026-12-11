@@ -1,3 +1,5 @@
+import { runMigrations } from "./migrations";
+
 const PREFIX = "ambre_";
 const DB_PATH = "sqlite:ambre.db";
 const cache = new Map();
@@ -9,6 +11,7 @@ export async function initDB() {
     _warmCacheFromLocalStorage();
     _cleanSampleIfNeeded();
     _dedupeTransactionIds();
+    _migrate();
     return;
   }
 
@@ -27,6 +30,16 @@ export async function initDB() {
 
   await _cleanSampleIfNeededAsync();
   _dedupeTransactionIds();
+  _migrate();
+}
+
+/* Met les données stockées au format courant (dates ISO…) : voir migrations.js. */
+function _migrate() {
+  const report = runMigrations(k => cache.get(k), (k, v) => dbSet(k, v));
+  if (report.from < report.to && (report.converted || report.unreadable)) {
+    console.info(`[ambre/db] migration v${report.from}→v${report.to} : ${report.converted} date(s) converties`
+      + (report.unreadable ? `, ${report.unreadable} illisible(s) conservée(s) telles quelles` : ""));
+  }
 }
 
 /* Répare les transactions dont l'id a collisionné (bug historique de

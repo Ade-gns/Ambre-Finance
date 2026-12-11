@@ -8,7 +8,8 @@
 
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useLocalStorage } from "../lib/storage";
-import { useTransactions, useCategories, useImportHistory, useAutoRules, useAlertDefs, DEFAULT_CATS, txMonthKey, parseTxDate, computeAlertNotifs } from "../lib/store";
+import { useTransactions, useCategories, useImportHistory, useAutoRules, useAlertDefs, DEFAULT_CATS, txMonthKey, parseTxDate, computeAlertNotifs, monthKeyOf, fmtTxDate, fmtTxDayMonth } from "../lib/store";
+import { migrateTransactionDates } from "../lib/migrations";
 import { fmtEUR } from "../lib/chartUtils";
 import { useEscapeKey } from "../lib/useEscapeKey";
 import {
@@ -600,7 +601,7 @@ function SettingsAlerts() {
   // Évalue chaque règle sur le mois en cours pour afficher l'état réel
   const evalLive = useMemo(() => {
     const now    = new Date();
-    const curKey = String(now.getMonth() + 1).padStart(2, "0") + "/" + now.getFullYear();
+    const curKey = monthKeyOf(now);
     const monthTxs = transactions.filter(t => txMonthKey(t.d) === curKey);
     const fmt = n => Math.abs(n).toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 
@@ -615,7 +616,7 @@ function SettingsAlerts() {
       }
       if (a.type === "income") {
         const found = monthTxs.find(t => t.cat === "inc");
-        return [a.id, { state: "ok", now: found ? (found.d?.slice(0, 5) || "✓") : "—" }];
+        return [a.id, { state: "ok", now: found ? (fmtTxDayMonth(found.d) || "✓") : "—" }];
       }
       if (a.type === "large_tx") {
         const thr   = a.threshold ?? 200;
@@ -950,7 +951,8 @@ function SettingsBackup() {
   const confirmRestore = () => {
     clearTimeout(restoreArmTimer.current);
     const { data, fileName } = restorePending;
-    setTransactions(data.transactions);
+    // Une sauvegarde peut dater d'avant le passage aux dates ISO.
+    setTransactions(migrateTransactionDates(data.transactions).txs);
     if (Array.isArray(data.categories)) setCategories(data.categories);
     if (Array.isArray(data.autoRules))  setAutoRules(data.autoRules);
     setRestorePending(null);
@@ -982,7 +984,7 @@ function SettingsBackup() {
     if (fmt === ".csv") {
       const header = "Date,Libellé,Sous-titre,Compte,Catégorie,Mode,Montant";
       const rows = transactions.map(t =>
-        [t.d, `"${(t.lbl||"").replace(/"/g,'""')}"`, `"${(t.sub||"").replace(/"/g,'""')}"`,
+        [fmtTxDate(t.d), `"${(t.lbl||"").replace(/"/g,'""')}"`, `"${(t.sub||"").replace(/"/g,'""')}"`,
          t.acc, t.cat, t.mode, t.amt].join(",")
       );
       dlText(header + "\n" + rows.join("\n"), "ambre-transactions.csv", "text/csv");

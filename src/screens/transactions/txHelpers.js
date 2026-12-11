@@ -1,15 +1,31 @@
-import { parseTxDate } from "../../lib/store";
+import { parseTxDate, compareTxDate, fmtTxDate, txMonthKey, latestMonthKey, monthKeyLabel, monthKeyOf } from "../../lib/store";
 
 const MONTHS_SHORT_TX = ["","janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."];
 
 export const MONTH_NUM = { "Janvier":1,"Février":2,"Mars":3,"Avril":4,"Mai":5,"Juin":6,"Juillet":7,"Août":8,"Septembre":9,"Octobre":10,"Novembre":11,"Décembre":12 };
 
+/** « Mars 2026 » → « 2026-03 » (null si le libellé n'est pas un mois). */
+export function monthLabelToKey(label) {
+  const [name, year] = (label || "").split(" ");
+  const m = MONTH_NUM[name];
+  return m && /^\d{4}$/.test(year || "") ? `${year}-${String(m).padStart(2, "0")}` : null;
+}
+
+/** Mois affiché par défaut : le plus récent présent dans les données. */
+export function defaultMonthLabel(txs, fallback = monthKeyLabel(monthKeyOf())) {
+  const key = latestMonthKey(txs);
+  return key ? monthKeyLabel(key) : fallback;
+}
+
+/** La transaction appartient-elle au mois affiché (« Mars 2026 ») ? */
+export function txInMonthLabel(t, label) {
+  const key = monthLabelToKey(label);
+  return !key || txMonthKey(t.d) === key;
+}
+
 
 export function getWeekGroups(txs) {
-  const sorted = [...txs].sort((a, b) => {
-    const da = parseTxDate(a.d), db = parseTxDate(b.d);
-    return (db?.getTime() || 0) - (da?.getTime() || 0);
-  });
+  const sorted = [...txs].sort((a, b) => compareTxDate(b.d, a.d));
   const groupMap = {};
   const groupOrder = [];
   sorted.forEach(t => {
@@ -32,7 +48,7 @@ export function getWeekGroups(txs) {
 export function exportTxCSV(txs, filename = "transactions.csv") {
   const header = "Date,Libellé,Sous-titre,Compte,Catégorie,Mode,Montant";
   const rows = txs.map(t =>
-    [t.d, `"${t.lbl}"`, `"${t.sub || ""}"`, t.acc, t.cat, t.mode, t.amt].join(",")
+    [fmtTxDate(t.d), `"${t.lbl}"`, `"${t.sub || ""}"`, t.acc, t.cat, t.mode, t.amt].join(",")
   );
   const csv = header + "\n" + rows.join("\n");
   const a   = document.createElement("a");

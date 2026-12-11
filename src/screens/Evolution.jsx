@@ -4,7 +4,7 @@
    - Small multiples : un sparkline par catégorie */
 
 import { useState, useRef, useEffect } from "react";
-import { useTransactions, useCategories, computeMonthly, monthKeyLabel } from "../lib/store";
+import { useTransactions, useCategories, computeMonthly, monthKeyLabel, txMonthKey, parseMonthKey, shiftMonthKey } from "../lib/store";
 import { fmtEUR, pathSmooth } from "../lib/chartUtils";
 import { Sparkline } from "../lib/chartPrimitives";
 import { IcCalendar, IcChevDn } from "../lib/icons";
@@ -36,14 +36,16 @@ export default function Evolution() {
   const curYear = new Date().getFullYear();
   const monthsToShow = period === "6m"  ? monthly.slice(-6)
                      : period === "24m" ? monthly.slice(-24)
-                     : period === "YTD" ? monthly.filter(m => m.key && parseInt(m.key.split("/")[1], 10) === curYear)
+                     : period === "YTD" ? monthly.filter(m => parseMonthKey(m.key)?.y === curYear)
                      : monthly.slice(-12); // 12m ou cmp
 
-  // Année précédente (offset de 12 mois) — uniquement si on a de vraies données pour chaque mois affiché
-  const hasPrevYear = monthsToShow.every(m => monthly.indexOf(m) - 12 >= 0);
-  const previousYear = hasPrevYear
-    ? monthsToShow.map(m => monthly[monthly.indexOf(m) - 12])
-    : null;
+  // Année précédente : le même mois un an plus tôt (par clé de mois, pas par
+  // position dans le tableau — un mois sans transaction décalerait tout).
+  // Uniquement si on a de vraies données pour chaque mois affiché.
+  const byKey = Object.fromEntries(monthly.map(m => [m.key, m]));
+  const prevYearMonths = monthsToShow.map(m => byKey[shiftMonthKey(m.key, -12)]);
+  const hasPrevYear = monthsToShow.length > 0 && prevYearMonths.every(Boolean);
+  const previousYear = hasPrevYear ? prevYearMonths : null;
 
   // Séries par catégorie sur les mois affichés
   const catSeries = categories
@@ -51,13 +53,8 @@ export default function Evolution() {
     .map(c => ({
       ...c,
       values: monthsToShow.map(m => {
-        const txsInMonth = transactions.filter(t => {
-          if (!t.d) return false;
-          const p = t.d.split("/");
-          if (p.length < 3) return false;
-          const key = p[1].padStart(2, "0") + "/" + (p[2].length === 2 ? "20" + p[2] : p[2]);
-          return key === m.key && t.cat === c.id && t.amt < 0;
-        });
+        const txsInMonth = transactions.filter(t =>
+          t.cat === c.id && t.amt < 0 && txMonthKey(t.d) === m.key);
         return txsInMonth.reduce((s, t) => s + Math.abs(t.amt), 0);
       })
     }))

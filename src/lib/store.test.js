@@ -59,12 +59,12 @@ describe("parseTxDate", () => {
 });
 
 describe("txMonthKey", () => {
-  it("construit la clé MM/YYYY à partir d'une date à 2 chiffres d'année", () => {
-    expect(txMonthKey("05/03/26")).toBe("03/2026");
+  it("construit la clé AAAA-MM à partir d'une date à 2 chiffres d'année", () => {
+    expect(txMonthKey("05/03/26")).toBe("2026-03");
   });
 
-  it("construit la clé MM/YYYY à partir d'une date à 4 chiffres d'année", () => {
-    expect(txMonthKey("05/03/2026")).toBe("03/2026");
+  it("construit la clé AAAA-MM à partir d'une date à 4 chiffres d'année", () => {
+    expect(txMonthKey("05/03/2026")).toBe("2026-03");
   });
 
   it("retourne null si la date est incomplète", () => {
@@ -75,8 +75,9 @@ describe("txMonthKey", () => {
 
 describe("monthKeyLabel", () => {
   it("formate une clé de mois en libellé complet", () => {
-    expect(monthKeyLabel("03/2026")).toBe("Mars 2026");
-    expect(monthKeyLabel("12/2025")).toBe("Décembre 2025");
+    expect(monthKeyLabel("2026-03")).toBe("Mars 2026");
+    expect(monthKeyLabel("2025-12")).toBe("Décembre 2025");
+    expect(monthKeyLabel("12/2025")).toBe("Décembre 2025"); // ancien format toléré
   });
 
   it("retourne un tiret pour une clé vide", () => {
@@ -93,7 +94,7 @@ describe("computeMonthly", () => {
       { d: "20/01/26", amt: 1000 },
     ];
     const monthly = computeMonthly(txs);
-    expect(monthly.map(m => m.key)).toEqual(["01/2026", "02/2026"]);
+    expect(monthly.map(m => m.key)).toEqual(["2026-01", "2026-02"]);
     expect(monthly[0]).toMatchObject({ exp: 20, inc: 1000 });
     expect(monthly[1]).toMatchObject({ exp: 50, inc: 2000 });
   });
@@ -113,7 +114,7 @@ describe("computeCatTotals", () => {
   ];
 
   it("calcule le montant et la part de chaque catégorie sur la période donnée", () => {
-    const totals = computeCatTotals(txs, DEFAULT_CATS, "01/2026");
+    const totals = computeCatTotals(txs, DEFAULT_CATS, "2026-01");
     const alim = totals.find(c => c.id === "alim");
     const loy = totals.find(c => c.id === "loy");
     expect(alim.amount).toBe(200);
@@ -123,7 +124,7 @@ describe("computeCatTotals", () => {
   });
 
   it("exclut la catégorie revenus et les catégories sans dépense", () => {
-    const totals = computeCatTotals(txs, DEFAULT_CATS, "01/2026");
+    const totals = computeCatTotals(txs, DEFAULT_CATS, "2026-01");
     expect(totals.find(c => c.id === "inc")).toBeUndefined();
     expect(totals.find(c => c.id === "san")).toBeUndefined();
   });

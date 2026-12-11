@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useTransactions, useCategories, txMonths, monthKeyLabel } from "../../lib/store";
 import { fmtEUR } from "../../lib/chartUtils";
 import { IcSearch, IcCalendar, IcChevDn, IcTag } from "../../lib/icons";
-import { getWeekGroups, exportTxCSV, MONTH_NUM } from "./txHelpers";
+import { getWeekGroups, exportTxCSV, defaultMonthLabel, txInMonthLabel } from "./txHelpers";
 import { TxHeader, TxSummaryReal, TxRow, TxTableHead } from "./TxAtoms";
 
 /* ─────────────────────────────────────────────────────────────────
@@ -16,18 +16,7 @@ export default function TxBulk({ onClose, startIdx }) {
 
   // Filtres
   const realMonths = txMonths(allTxs).map(k => monthKeyLabel(k));
-  const [month, setMonth] = useState(() => {
-    const sorted = [...allTxs].sort((a, b) => (b.d || "").localeCompare(a.d || ""));
-    if (sorted.length > 0 && sorted[0].d) {
-      const p = sorted[0].d.split("/");
-      if (p.length >= 3) {
-        const mNames = ["","Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
-        const mName = mNames[parseInt(p[1], 10)];
-        if (mName) return mName + " " + p[2];
-      }
-    }
-    return realMonths[realMonths.length - 1] || "";
-  });
+  const [month, setMonth] = useState(() => defaultMonthLabel(allTxs, ""));
   const [search,    setSearch]    = useState("");
   const [monthOpen, setMonthOpen] = useState(false);
   const monthRef = useRef(null);
@@ -43,17 +32,9 @@ export default function TxBulk({ onClose, startIdx }) {
   const visibleTxs = allTxs.filter(t => {
     const q = search.toLowerCase();
     const matchSearch = !q || (t.lbl || "").toLowerCase().includes(q) || (t.sub || "").toLowerCase().includes(q);
-    const mNum  = MONTH_NUM[month?.split(" ")[0]];
-    const mYear = month?.split(" ")[1] ? parseInt(month.split(" ")[1], 10) : null;
     // Une recherche texte active ignore le filtre mois : sinon une transaction
     // existante mais hors du mois affiché semble introuvable ("0 résultat").
-    const matchMonth = !!q || !mNum || (() => {
-      const p = (t.d || "").split("/");
-      if (p.length < 2) return false;
-      const tMonth = parseInt(p[1], 10);
-      const tYear  = p.length >= 3 ? parseInt(p[2], 10) : null;
-      return tMonth === mNum && (!mYear || !tYear || tYear === mYear);
-    })();
+    const matchMonth = !!q || txInMonthLabel(t, month);
     return matchSearch && matchMonth;
   });
 

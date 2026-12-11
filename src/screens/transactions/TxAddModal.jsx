@@ -61,7 +61,7 @@ export default function TxAddModal({ onClose, onAdd }) {
     const dow = DOW_FR_MODAL[dateObj.getDay()];
     const newTx = {
       id:   Date.now(),
-      d:    `${d}/${m}/${y}`,
+      d:    dateVal, // déjà au format ISO « AAAA-MM-JJ » (input type="date")
       dow,
       lbl:  lbl.trim(),
       sub:  sub.trim(),

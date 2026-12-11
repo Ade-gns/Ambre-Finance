@@ -81,3 +81,31 @@ describe("db.js — sortie du mode exemple", () => {
     expect(db1.dbGet("transactions", [])).toHaveLength(1);
   });
 });
+
+describe("db.js — migration des dates au démarrage", () => {
+  const originalWindow = globalThis.window;
+  beforeEach(() => { globalThis.window = { localStorage: makeLocalStorageMock() }; });
+  afterEach(() => { globalThis.window = originalWindow; });
+
+  it("convertit les dates jj/mm/aaaa d'une base existante en ISO, sans rien perdre", async () => {
+    const legacy = [
+      { id: "a", d: "31/12/2025", lbl: "Loyer", amt: -800, cat: "loy" },
+      { id: "b", d: "15/01/2026", lbl: "Salaire", amt: 2000, cat: "inc" },
+    ];
+    window.localStorage.setItem("ambre_transactions", JSON.stringify(legacy));
+    window.localStorage.setItem("ambre_alerts", JSON.stringify([{ id: "income_01/2026" }]));
+
+    const db1 = await freshDb();
+    await db1.initDB();
+    const txs = db1.dbGet("transactions", []);
+    expect(txs.map(t => t.d)).toEqual(["2025-12-31", "2026-01-15"]);
+    expect(txs[0]).toMatchObject({ id: "a", lbl: "Loyer", amt: -800, cat: "loy" });
+    expect(db1.dbGet("alerts", [])[0].id).toBe("income_2026-01");
+
+    // Persisté : un second démarrage relit le format migré
+    const db2 = await freshDb();
+    await db2.initDB();
+    expect(db2.dbGet("transactions", []).map(t => t.d)).toEqual(["2025-12-31", "2026-01-15"]);
+    expect(db2.dbGet("schemaVersion", 0)).toBe(1);
+  });
+});

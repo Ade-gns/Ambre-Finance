@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { fmtEUR } from "../../lib/chartUtils";
 import { IcSearch, IcCalendar, IcFilter, IcArrowDn, IcChevDn, IcPlus, IcUpload } from "../../lib/icons";
 import { txCatStyle } from "./txHelpers";
+import { fmtTxDate } from "../../lib/store";
 
 /* ─────────────────────────────────────────────────────────────────
    Atomes partagés par les 4 vues
@@ -246,7 +247,7 @@ export function TxRow({ t, selected, bulk, dense, onClick, onCheckboxClick, catD
             onClick={onCheckboxClick ? e => { e.stopPropagation(); onCheckboxClick(); } : undefined}/>
       <div className="tx-date">
         <span className="dow">{t.dow}</span>
-        <span className="num">{t.d}</span>
+        <span className="num">{fmtTxDate(t.d)}</span>
       </div>
       <div className="tx-label-cell">
         <div className="lbl">{t.lbl}</div>
