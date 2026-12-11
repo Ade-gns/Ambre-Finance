@@ -5,7 +5,7 @@
 
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { useTransactions, useCategories, useAutoRules, applyRules, reapplyRules, computeCatTotals, DEFAULT_CATS, txMonthKey, monthKeyLabel, monthKeyShort, txMonths, autoCat } from "../lib/store";
+import { useTransactions, useCategories, useAutoRules, applyRules, reapplyRules, computeCatTotals, DEFAULT_CATS, txMonthKey, monthKeyLabel, monthKeyShort, txMonths, autoCat, monthKeyOf, parseMonthKey, shiftMonthKey, compareTxDate, fmtTxDayMonth } from "../lib/store";
 import { fmtEUR, pathSmooth } from "../lib/chartUtils";
 import { useEscapeKey } from "../lib/useEscapeKey";
 import {
@@ -40,7 +40,7 @@ export default function Categories() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- fires once on mount
 
   const now    = new Date();
-  const curKey = String(now.getMonth() + 1).padStart(2, "0") + "/" + now.getFullYear();
+  const curKey = monthKeyOf(now);
   const catTotals = computeCatTotals(transactions, categories, curKey);
   const catTotalsMap = Object.fromEntries(catTotals.map(c => [c.id, c]));
 
@@ -154,7 +154,10 @@ function CatManage({ selectedCatId, onSelectCat, onSeeDetail, onSeeEmpty, catsWi
       const matched = transactions.filter(t => applyRules([rule], t.lbl) === rule.catId);
       stats[rule.id] = {
         auto: matched.length,
-        last: matched.length > 0 ? (matched[0].d?.slice(0, 5) || "—") : "—",
+        // Dernière = la plus récente par date, pas la première du tableau.
+        last: matched.length > 0
+          ? (fmtTxDayMonth(matched.reduce((a, b) => compareTxDate(b.d, a.d) > 0 ? b : a).d) || "—")
+          : "—",
       };
     });
     return stats;
@@ -755,8 +758,8 @@ function CatDetail({ cat, categories = [], transactions = [], onBack }) {
   const catMonthRef                   = useRef(null);
 
   const now    = new Date();
-  const curKey = String(now.getMonth() + 1).padStart(2, "0") + "/" + now.getFullYear();
-  const realMonths = txMonths(transactions); // clés "MM/YYYY", plus récent en premier
+  const curKey = monthKeyOf(now);
+  const realMonths = txMonths(transactions); // clés "AAAA-MM", plus récent en premier
   const [catMonthSel, setCatMonthSel] = useState(null); // null = mois réel le plus récent
   const catMonthKey = catMonthSel || realMonths[0] || curKey;
   const MONTHS_OPT  = realMonths.length ? realMonths : [curKey];
@@ -778,7 +781,7 @@ function CatDetail({ cat, categories = [], transactions = [], onBack }) {
     amt: txInCat.filter(t => txMonthKey(t.d) === key && t.amt < 0).reduce((s, t) => s + Math.abs(t.amt), 0),
   }));
   const catMonthlyShown = period === "6 m" ? catMonthlyAll.slice(-6)
-    : period === "YTD" ? catMonthlyAll.filter(m => m.key.endsWith("/" + curYear))
+    : period === "YTD" ? catMonthlyAll.filter(m => m.key.startsWith(curYear + "-"))
     : catMonthlyAll.slice(-12);
   const months = catMonthlyShown.map(m => m.label);
   const series = catMonthlyShown.map(m => m.amt);
@@ -788,9 +791,7 @@ function CatDetail({ cat, categories = [], transactions = [], onBack }) {
   const txInCatMonth   = txInCat.filter(t => txMonthKey(t.d) === catMonthKey);
   const totalThisMonth = txInCatMonth.filter(t => t.amt < 0).reduce((s, t) => s + Math.abs(t.amt), 0);
 
-  const [selMM, selYY] = catMonthKey.split("/").map(Number);
-  const prevD   = new Date(selYY, selMM - 2, 1);
-  const prevKey = String(prevD.getMonth() + 1).padStart(2, "0") + "/" + prevD.getFullYear();
+  const prevKey = shiftMonthKey(catMonthKey, -1);
   const hasPrevData    = monthsAll.includes(prevKey);
   const totalPrevMonth = txInCat.filter(t => txMonthKey(t.d) === prevKey && t.amt < 0).reduce((s, t) => s + Math.abs(t.amt), 0);
   const deltaPct = hasPrevData && totalPrevMonth > 0
@@ -798,7 +799,8 @@ function CatDetail({ cat, categories = [], transactions = [], onBack }) {
 
   const last12 = catMonthlyAll.slice(-12);
   const avg12  = last12.length ? last12.reduce((s, m) => s + m.amt, 0) / last12.length : 0;
-  const daysInMonth = new Date(selYY, selMM, 0).getDate();
+  const sel = parseMonthKey(catMonthKey) || { y: now.getFullYear(), m: now.getMonth() + 1 };
+  const daysInMonth = new Date(sel.y, sel.m, 0).getDate();
   const perDay = totalThisMonth / daysInMonth;
 
   const budgetPct = cat.budget ? Math.round(totalThisMonth / cat.budget * 100) : null;
@@ -1017,7 +1019,7 @@ function CatDetail({ cat, categories = [], transactions = [], onBack }) {
               </div>
             ) : txDisplay.map((t, i) => (
               <div key={i} className="cd-tx-row">
-                <span className="cd-tx-date">{t.d?.slice(0, 5) || t.d}</span>
+                <span className="cd-tx-date">{fmtTxDayMonth(t.d)}</span>
                 <div>
                   <div style={{ fontSize: 12.5, color: "var(--ink-800)" }}>{t.lbl || t.label}</div>
                   <div style={{ fontSize: 10, color: "var(--ink-500)", fontFamily: "var(--font-mono)" }}>{t.mode}</div>
@@ -1094,7 +1096,7 @@ function CategoryEvolutionChart({ months, values, color }) {
    ───────────────────────────────────────────────────────────────── */
 function CatEmpty({ cat, categories = [], transactions = [], onAssign, onBack, onAddTransaction, onCreateRule }) {
   const now = new Date();
-  const curKey = String(now.getMonth() + 1).padStart(2, "0") + "/" + now.getFullYear();
+  const curKey = monthKeyOf(now);
   const realMonths = txMonths(transactions);
   const [emptyMonthSel, setEmptyMonthSel] = useState(null);
   const emptyMonth = emptyMonthSel || realMonths[0] || curKey;
@@ -1246,7 +1248,7 @@ function CatEmpty({ cat, categories = [], transactions = [], onAssign, onBack, o
               const curCat = categories.find(c => c.id === s.cat);
               return (
                 <div key={s.id} className="ce-sg-row">
-                  <span className="ce-sg-date">{s.d?.slice(0, 5) || s.d}</span>
+                  <span className="ce-sg-date">{fmtTxDayMonth(s.d)}</span>
                   <div>
                     <div className="ce-sg-lbl">{s.lbl}</div>
                     <div className="ce-sg-sub">{s.sub}</div>

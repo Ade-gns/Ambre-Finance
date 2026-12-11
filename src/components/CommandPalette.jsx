@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTransactions, useCategories } from "../lib/store";
+import { useTransactions, useCategories, fmtTxDate } from "../lib/store";
 import { fmtEUR } from "../lib/chartUtils";
 
 const ACTIONS = [
@@ -91,7 +91,7 @@ export default function CommandPalette({ open, onClose }) {
     if (id === "export") {
       const header = "Date,Libellé,Sous-titre,Compte,Catégorie,Mode,Montant";
       const csvRows = transactions.map(t =>
-        [t.d, `"${t.lbl}"`, `"${t.sub || ""}"`, t.acc, t.cat, t.mode, t.amt].join(",")
+        [fmtTxDate(t.d), `"${t.lbl}"`, `"${t.sub || ""}"`, t.acc, t.cat, t.mode, t.amt].join(",")
       );
       const csv = header + "\n" + csvRows.join("\n");
       const a = document.createElement("a");
@@ -175,7 +175,7 @@ export default function CommandPalette({ open, onClose }) {
       {txRows.map((r, i) => {
         const cat = catMap[r.data.cat];
         return renderRow(r, i, highlightMatch(r.label),
-          `${r.data.d} · ${cat?.label || r.data.cat} · ${fmtEUR(r.data.amt)}`,
+          `${fmtTxDate(r.data.d)} · ${cat?.label || r.data.cat} · ${fmtEUR(r.data.amt)}`,
           cat?.color || "var(--cream-300)"
         );
       })}

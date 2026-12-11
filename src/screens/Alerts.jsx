@@ -8,7 +8,7 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLocalStorage } from "../lib/storage";
-import { useCategories, useAlertDefs, monthKeyLabel, monthKeyShort } from "../lib/store";
+import { useCategories, useAlertDefs, monthKeyLabel, monthKeyShort, monthKeyOf, shiftMonthKey } from "../lib/store";
 import {
   IcBell, IcSettings, IcFilter, IcCalendar, IcChevDn
 } from "../lib/icons";
@@ -134,9 +134,8 @@ export default function Alerts() {
 
   const monthStats = useMemo(() => {
     const now = new Date();
-    const curKey  = String(now.getMonth() + 1).padStart(2, "0") + "/" + now.getFullYear();
-    const prevD   = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const prevKey = String(prevD.getMonth() + 1).padStart(2, "0") + "/" + prevD.getFullYear();
+    const curKey  = monthKeyOf(now);
+    const prevKey = shiftMonthKey(curKey, -1);
     const curLabel  = monthKeyLabel(curKey);
     const prevLabel = monthKeyShort(prevKey).toLowerCase();
     const curCount  = alerts.filter(a => a.month === curLabel).length;

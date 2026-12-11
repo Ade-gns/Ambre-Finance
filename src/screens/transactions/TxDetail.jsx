@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useTransactions, useCategories, useAutoRules, applyRules, parseTxDate } from "../../lib/store";
+import { useTransactions, useCategories, useAutoRules, applyRules, compareTxDate, fmtTxDate, fmtTxDayMonth } from "../../lib/store";
 import { fmtEUR } from "../../lib/chartUtils";
 import { IcChevDn } from "../../lib/icons";
 import { txCatStyle, getWeekGroups } from "./txHelpers";
@@ -79,7 +79,7 @@ export default function TxDetail({ t: tSel, onClose }) {
       if (String(t.id) === String(tSel.id)) return false;
       return simLbl && norm(t.lbl).includes(simLbl);
     })
-    .sort((a, b) => { const da = parseTxDate(a.d), db = parseTxDate(b.d); return (db?.getTime() || 0) - (da?.getTime() || 0); })
+    .sort((a, b) => compareTxDate(b.d, a.d))
     .slice(0, 4);
 
   const handleCreateRule = () => {
@@ -108,7 +108,7 @@ export default function TxDetail({ t: tSel, onClose }) {
         </button>
 
         <div>
-          <div className="tx-detail-h">Détail · {tSel.d} · {tSel.dow}</div>
+          <div className="tx-detail-h">Détail · {fmtTxDate(tSel.d)} · {tSel.dow}</div>
           <div className="tx-detail-amt" style={{ color: tSel.amt > 0 ? "var(--sage-500)" : "var(--rose-500)" }}>
             <span className="cur">{tSel.amt > 0 ? "+€" : "−€"}</span>
             {Math.abs(Math.floor(tSel.amt)).toLocaleString("fr-FR")}
@@ -217,7 +217,7 @@ export default function TxDetail({ t: tSel, onClose }) {
           <div className="tx-similar">
             {similarTxs.map((s, i) => (
               <div key={i} className="tx-similar-row">
-                <span className="date">{s.d?.slice(0, 5) || s.d}</span>
+                <span className="date">{fmtTxDayMonth(s.d)}</span>
                 <span style={{ color: "var(--ink-800)" }}>{s.lbl}</span>
                 <span className="amt">{fmtEUR(s.amt, 2)}</span>
               </div>

@@ -9,6 +9,7 @@ import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLocalStorage } from "../lib/storage";
 import { dbSet } from "../lib/db";
+import { toIsoDate } from "../lib/dates";
 import { IcLock, IcTag, IcChart, IcUpload } from "../lib/icons";
 
 const SAMPLE_RAW = [
@@ -113,7 +114,7 @@ const DAYS_SHORT = ["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"];
 const SAMPLE_TRANSACTIONS = SAMPLE_RAW.map(([d, lbl, sub, cat, amt, mode], i) => {
   const [dd, mm, yyyy] = d.split("/").map(Number);
   const dow = DAYS_SHORT[new Date(yyyy, mm - 1, dd).getDay()];
-  return { id: i + 1, d, lbl, sub, cat, amt, acc: "BNP Principal", mode, dow, conf: 100 };
+  return { id: i + 1, d: toIsoDate(d), lbl, sub, cat, amt, acc: "BNP Principal", mode, dow, conf: 100 };
 });
 
 export default function Onboarding() {

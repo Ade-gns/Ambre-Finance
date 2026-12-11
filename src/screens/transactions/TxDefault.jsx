@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { useTransactions, useCategories, txMonths, monthKeyLabel } from "../../lib/store";
+import { useTransactions, useCategories, txMonths, monthKeyLabel, toIsoDate } from "../../lib/store";
 import { fmtEUR } from "../../lib/chartUtils";
 import { IcPlus } from "../../lib/icons";
-import { getWeekGroups, exportTxCSV, MONTH_NUM } from "./txHelpers";
+import { getWeekGroups, exportTxCSV, defaultMonthLabel, txInMonthLabel } from "./txHelpers";
 import { TxHeader, TxFilterBar, TxSummaryReal, TxRow, TxTableHead } from "./TxAtoms";
 import TxAddModal from "./TxAddModal";
 
@@ -36,19 +36,8 @@ export default function TxDefault({ onRowClick, onSelectMany, autoOpenAdd }) {
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [catSel, setCatSel] = useState([]);
-  const [month, setMonth]   = useState(() => {
-    // Default to the latest month available
-    const sorted = [...allTxs].sort((a, b) => (b.d || "").localeCompare(a.d || ""));
-    if (sorted.length > 0 && sorted[0].d) {
-      const p = sorted[0].d.split("/");
-      if (p.length >= 3) {
-        const mNames = ["","Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
-        const mName = mNames[parseInt(p[1], 10)];
-        if (mName) return mName + " " + p[2];
-      }
-    }
-    return "Mai 2026";
-  });
+  // Mois le plus récent présent dans les données (tri chronologique réel).
+  const [month, setMonth]   = useState(() => defaultMonthLabel(allTxs));
   const [sortCol, setSortCol] = useState("date");
   const [sortDir, setSortDir] = useState("desc");
 
@@ -70,17 +59,9 @@ export default function TxDefault({ onRowClick, onSelectMany, autoOpenAdd }) {
       : t.cat === "epa";
     const matchSearch = !q || (t.lbl || "").toLowerCase().includes(q) || (t.sub || "").toLowerCase().includes(q);
     const matchCat = catSel.length === 0 || catSel.includes(t.cat);
-    const mNum = MONTH_NUM[month?.split(" ")[0]];
-    const mYear = month?.split(" ")[1] ? parseInt(month.split(" ")[1], 10) : null;
     // Une recherche texte active ignore le filtre mois : sinon une transaction
     // existante mais hors du mois affiché semble introuvable ("0 résultat").
-    const matchMonth = !!q || !mNum || (() => {
-      const p = (t.d || "").split("/");
-      if (p.length < 2) return false;
-      const tMonth = parseInt(p[1], 10);
-      const tYear  = p.length >= 3 ? parseInt(p[2], 10) : null;
-      return tMonth === mNum && (!mYear || !tYear || tYear === mYear);
-    })();
+    const matchMonth = !!q || txInMonthLabel(t, month);
     return matchSeg && matchSearch && matchCat && matchMonth;
   };
 
@@ -90,9 +71,8 @@ export default function TxDefault({ onRowClick, onSelectMany, autoOpenAdd }) {
   const sortedFiltered = [...filtered].sort((a, b) => {
     let va, vb;
     if (sortCol === "date") {
-      const pa = (a.d || "").split("/"), pb = (b.d || "").split("/");
-      va = pa.length >= 3 ? parseInt(pa[2])*10000 + parseInt(pa[1])*100 + parseInt(pa[0]) : 0;
-      vb = pb.length >= 3 ? parseInt(pb[2])*10000 + parseInt(pb[1])*100 + parseInt(pb[0]) : 0;
+      // ISO « AAAA-MM-JJ » : l'ordre des chaînes est l'ordre chronologique.
+      va = toIsoDate(a.d) || ""; vb = toIsoDate(b.d) || "";
     } else if (sortCol === "lbl") {
       va = (a.lbl || "").toLowerCase(); vb = (b.lbl || "").toLowerCase();
     } else if (sortCol === "amt") {

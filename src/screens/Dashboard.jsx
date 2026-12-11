@@ -8,7 +8,7 @@ import { useNavigate } from "react-router-dom";
 import {
   useTransactions, useCategories,
   computeMonthly, computeCatTotals,
-  txMonthKey, monthKeyLabel, parseTxDate, MONTHS_FR
+  txMonthKey, monthKeyLabel, parseMonthKey, txDay, compareTxDate, MONTHS_FR
 } from "../lib/store";
 import {
   Sparkline, RingGauge
@@ -60,7 +60,8 @@ export default function Dashboard() {
   const monthTxs = transactions.filter(t => txMonthKey(t.d) === activeKey);
 
   // Daily expense array for heatmap
-  const [monthNum, yearNum] = activeKey ? activeKey.split("/").map(Number) : [new Date().getMonth() + 1, new Date().getFullYear()];
+  const activeParts = parseMonthKey(activeKey);
+  const [monthNum, yearNum] = activeParts ? [activeParts.m, activeParts.y] : [new Date().getMonth() + 1, new Date().getFullYear()];
   const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
   const today = new Date();
   const isCurrentMonth = today.getMonth() + 1 === monthNum && today.getFullYear() === yearNum;
@@ -70,7 +71,7 @@ export default function Dashboard() {
     const day = i + 1;
     if (day > todayDay) return null;
     const total = monthTxs
-      .filter(t => { const p = t.d.split("/"); return parseInt(p[0], 10) === day; })
+      .filter(t => txDay(t.d) === day)
       .filter(t => t.amt < 0)
       .reduce((s, t) => s + Math.abs(t.amt), 0);
     return total;
@@ -81,10 +82,7 @@ export default function Dashboard() {
 
   // Recent transactions (last 10 of selected month, sorted newest first)
   const recentTxs = [...monthTxs]
-    .sort((a, b) => {
-      const da = parseTxDate(a.d), db = parseTxDate(b.d);
-      return (db?.getTime() || 0) - (da?.getTime() || 0);
-    })
+    .sort((a, b) => compareTxDate(b.d, a.d))
     .slice(0, 10);
 
   // Group recentTxs by date for display
@@ -600,9 +598,9 @@ export default function Dashboard() {
                 const grouped = {};
                 recentTxs.forEach(t => { (grouped[t.d] = grouped[t.d] || []).push(t); });
                 return Object.entries(grouped).slice(0, 4).map(([day, items]) => {
-                  const parts = day.split("/");
-                  const num = parts[0];
-                  const monthShort = parts.length >= 2 ? MONTHS_FR[parseInt(parts[1], 10)] || "" : "";
+                  // day est la date ISO « AAAA-MM-JJ » de la transaction
+                  const num = String(txDay(day) ?? "").padStart(2, "0");
+                  const monthShort = MONTHS_FR[parseInt(day.slice(5, 7), 10)] || "";
                   return (
                     <div key={day} className="atc-tl-day">
                       <div className="atc-tl-date">
@@ -642,8 +640,7 @@ export default function Dashboard() {
 function AreaChartLight({ monthly, period = "12 m" }) {
   const slice = period === "6 m"  ? monthly.slice(-6)
               : period === "YTD"  ? monthly.filter(m => {
-                  const year = m.key ? parseInt(m.key.split("/")[1], 10) : 0;
-                  return year === new Date().getFullYear();
+                  return parseMonthKey(m.key)?.y === new Date().getFullYear();
                 })
               : monthly.slice(-12);
 

@@ -4,7 +4,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import globals from "globals";
 
 export default [
-  { ignores: ["dist", "src-tauri/target", "node_modules", "original-jsx"] },
+  { ignores: ["dist", "src-tauri/target", "node_modules", "original-jsx", "Feuille de route"] },
   {
     files: ["**/*.{js,jsx}"],
     languageOptions: {

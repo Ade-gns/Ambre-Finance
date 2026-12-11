@@ -1,5 +1,17 @@
 import { useLocalStorage } from "./storage";
 import { clearSampleMode } from "./db";
+import {
+  MONTHS_FR, parseTxDate, txMonthKey, monthKeyLabel, monthKeyShort, txDow,
+  toIsoDate, monthKeyOf, fmtTxDayMonth,
+} from "./dates";
+
+// Réexport : les écrans importent historiquement ces fonctions depuis store.js.
+export {
+  MONTHS_FR, MONTHS_FULL, parseTxDate, txMonthKey, monthKeyLabel, monthKeyShort,
+  txDow, toIsoDate, txDay, monthKeyOf, parseMonthKey, shiftMonthKey, fmtTxDate,
+  fmtTxDayMonth, compareTxDate, txMonths, latestMonthKey,
+} from "./dates";
+
 
 export const DEFAULT_CATS = [
   { id: "inc",  label: "Revenus",       color: "#6b7a4f", budget: 0,    iconIdx: 0 },
@@ -13,10 +25,6 @@ export const DEFAULT_CATS = [
   { id: "aut",  label: "Autre",         color: "#9d8b73", budget: 0,    iconIdx: 0 },
 ];
 
-export const MONTHS_FR   = ["","Janv.","Févr.","Mars","Avril","Mai","Juin","Juil.","Août","Sept.","Oct.","Nov.","Déc."];
-const MONTHS_FULL = ["","Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
-const DOW_FR      = ["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"];
-
 export function autoCat(lbl, amt) {
   if (amt > 0) return "inc";
   const l = (lbl || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -29,40 +37,6 @@ export function autoCat(lbl, amt) {
   if (/restaurant|brasserie|bistrot?|cafe |bar |pizzeria|kebab|sushi|mcdo|mcdonald|burger king|kfc|subway|domino|pizza|deliveroo|uber.?eat|just.?eat|foodora|cinema|allocine|concert|theatre|musee|salle.?sport|amazon|ebay|zalando|shein|asos|vinted|booking|airbnb|hotel|etsy|fnac|cultura/.test(l)) return "loi";
   if (/livret|epargne|assurance.vie|pel |cer |placement|bourse|sicav|fcpi|virement.?epargne/.test(l)) return "epa";
   return "aut";
-}
-
-export function parseTxDate(d) {
-  if (!d) return null;
-  const p = d.split("/");
-  if (p.length < 2) return null;
-  const day   = parseInt(p[0], 10);
-  const month = parseInt(p[1], 10) - 1;
-  const year  = p.length >= 3 ? (p[2].length === 2 ? 2000 + parseInt(p[2], 10) : parseInt(p[2], 10)) : new Date().getFullYear();
-  return isNaN(day) || isNaN(month) ? null : new Date(year, month, day);
-}
-
-export function txMonthKey(d) {
-  if (!d) return null;
-  const p = d.split("/");
-  if (p.length < 3) return null;
-  const year = p[2].length === 2 ? "20" + p[2] : p[2];
-  return p[1].padStart(2, "0") + "/" + year; // "05/2026"
-}
-
-export function monthKeyLabel(key) {
-  if (!key) return "—";
-  const [m, y] = key.split("/");
-  return (MONTHS_FULL[parseInt(m)] || key) + " " + y;
-}
-
-export function monthKeyShort(key) {
-  if (!key) return "—";
-  return MONTHS_FR[parseInt(key.split("/")[0])] || key;
-}
-
-export function txDow(d) {
-  const date = parseTxDate(d);
-  return date ? DOW_FR[date.getDay()] : "";
 }
 
 let _txIdSeq = 0;
@@ -80,7 +54,9 @@ function nextTxId() {
 export function normalizeTransaction(t, accountName = "Principal") {
   return {
     id:   t.id   || nextTxId(),
-    d:    t.d,
+    // Stockage en ISO « AAAA-MM-JJ » ; une date illisible est gardée telle quelle
+    // plutôt que perdue.
+    d:    toIsoDate(t.d) || t.d,
     dow:  txDow(t.d),
     lbl:  (t.lbl || "—").trim(),
     sub:  (t.sub || "").trim(),
@@ -90,11 +66,6 @@ export function normalizeTransaction(t, accountName = "Principal") {
     mode: t.mode || (t.amt > 0 ? "Virement" : "CB"),
     tags: t.tags || [],
   };
-}
-
-export function txMonths(transactions) {
-  const keys = new Set(transactions.map(t => txMonthKey(t.d)).filter(Boolean));
-  return [...keys].sort((a, b) => b.localeCompare(a)); // newest first
 }
 
 export function computeMonthly(transactions) {
@@ -159,7 +130,7 @@ export function computeAlertNotifs(transactions, categories, alertDefs) {
   const isOn = type => { const d = defs.find(x => x.type === type); return !d || d.on !== false; };
 
   const now    = new Date();
-  const curKey = String(now.getMonth() + 1).padStart(2, "0") + "/" + now.getFullYear();
+  const curKey = monthKeyOf(now);
   const curLabel = monthKeyLabel(curKey);
   const monthTxs = transactions.filter(t => txMonthKey(t.d) === curKey);
   if (!monthTxs.length) return [];
@@ -198,7 +169,7 @@ export function computeAlertNotifs(transactions, categories, alertDefs) {
         name: "Revenu encaissé",
         msg: `${fmtShort(total)} reçus ce mois (${incomes.length} virement${incomes.length > 1 ? "s" : ""}).`,
         cat: { label: "Revenus", color: "#6b7a4f" }, source: incomes[0].lbl,
-        state: "unread", day: incomes[0].d?.slice(0, 5) || "Ce mois", time: "—",
+        state: "unread", day: fmtTxDayMonth(incomes[0].d) || "Ce mois", time: "—",
         month: curLabel, thisWeek: true, cta: "Voir les revenus" });
     }
   }
@@ -215,7 +186,7 @@ export function computeAlertNotifs(transactions, categories, alertDefs) {
           name: "Transaction inhabituelle",
           msg: `${t.lbl} — ${fmtShort(Math.abs(t.amt))}. Vérifiez que c'est attendu.`,
           cat: { label: cat.label, color: cat.color }, source: t.lbl,
-          state: "unread", day: t.d?.slice(0, 5) || "Récent", time: "—",
+          state: "unread", day: fmtTxDayMonth(t.d) || "Récent", time: "—",
           month: curLabel, thisWeek: true, cta: "Voir la transaction" });
       });
   }
@@ -232,9 +203,9 @@ export function computeAlertNotifs(transactions, categories, alertDefs) {
           const cat = catMap[t.cat] || { label: "Autre", color: "#9d8b73" };
           notifs.push({ id: `dup_${ids[0]}_${ids[1]}`, kind: "duplicate", txId: t.id,
             name: "Doublon potentiel",
-            msg: `${fmtShort(Math.abs(t.amt))} le ${t.d?.slice(0, 5) || "?"} et le ${prev.d?.slice(0, 5) || "?"}.`,
+            msg: `${fmtShort(Math.abs(t.amt))} le ${fmtTxDayMonth(t.d) || "?"} et le ${fmtTxDayMonth(prev.d) || "?"}.`,
             cat: { label: cat.label, color: cat.color }, source: t.lbl,
-            state: "unread", day: t.d?.slice(0, 5) || "Récent", time: "—",
+            state: "unread", day: fmtTxDayMonth(t.d) || "Récent", time: "—",
             month: curLabel, thisWeek: true, cta: "Comparer" });
         }
       } else {
