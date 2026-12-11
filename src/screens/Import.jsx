@@ -10,6 +10,7 @@ import { useTransactions, useImportHistory, normalizeTransaction, useAutoRules }
 import { parseCSV, fmtSize } from "./import/csvParser";
 import { parseOFX, looksLikeOfx } from "./import/ofxParser";
 import { parseQIF, looksLikeQif } from "./import/qifParser";
+import { splitDuplicates } from "../lib/dedupe";
 import ImportEmpty from "./import/ImportEmpty";
 import ImportPreview from "./import/ImportPreview";
 import ImportSuccess from "./import/ImportSuccess";
@@ -17,7 +18,7 @@ import ImportError from "./import/ImportError";
 
 export default function Import() {
   const location = useLocation();
-  const [, setTransactions] = useTransactions();
+  const [transactions, setTransactions] = useTransactions();
   const [importHistory, setImportHistory] = useImportHistory();
   const [autoRules] = useAutoRules();
   const [state, setState]           = useState("empty");
@@ -25,6 +26,12 @@ export default function Import() {
   const [fileName, setFileName]     = useState("");
   const [fileSize, setFileSize]     = useState(0);
   const [parseError, setParseError] = useState("");
+  // Résultat du dernier import confirmé : transactions réellement ajoutées et
+  // nombre de doublons écartés (déjà présents en base).
+  const [imported, setImported]     = useState({ txs: null, duplicates: 0 });
+
+  // Annoncé dès l'aperçu, avant confirmation.
+  const previewDuplicates = parsedTxs ? splitDuplicates(transactions, parsedTxs).duplicates.length : 0;
 
   const handleFile = file => {
     if (!file) return;
@@ -140,14 +147,19 @@ export default function Import() {
     if (!parsedTxs) return;
     const txsToSave = Array.isArray(mergedTxs) ? mergedTxs : parsedTxs;
     const normalized = txsToSave.map(t => normalizeTransaction(t));
+    // Empreinte date + montant + libellé : un relevé qui chevauche un import
+    // précédent n'ajoute que les mouvements qui manquent.
+    const { fresh, duplicates } = splitDuplicates(transactions, normalized);
     setTransactions(prev => {
       const ids = new Set(prev.map(t => String(t.id)));
-      return [...prev, ...normalized.filter(t => !ids.has(String(t.id)))];
+      return [...prev, ...fresh.filter(t => !ids.has(String(t.id)))];
     });
+    setImported({ txs: fresh, duplicates: duplicates.length });
     setImportHistory(prev => [{
       file: fileName,
       date: new Date().toLocaleDateString("fr-FR"),
-      tx:   parsedTxs.length,
+      tx:   fresh.length,
+      dup:  duplicates.length,
       size: fmtSize(fileSize),
       period: "—",
       fmt:  (fileName.split(".").pop() || "csv").toLowerCase(),
@@ -159,8 +171,10 @@ export default function Import() {
     <>
       {state === "empty"   && <ImportEmpty   onFile={handleFile} importHistory={importHistory}/>}
       {state === "preview" && <ImportPreview txs={parsedTxs} fileName={fileName} fileSize={fileSize}
+                                              duplicateCount={previewDuplicates}
                                               onConfirm={handleConfirm} onCancel={() => setState("empty")}/>}
-      {state === "success" && <ImportSuccess txs={parsedTxs} fileName={fileName} onAgain={() => setState("empty")}/>}
+      {state === "success" && <ImportSuccess txs={imported.txs} duplicates={imported.duplicates}
+                                              fileName={fileName} onAgain={() => setState("empty")}/>}
       {state === "error"   && <ImportError   onRetry={() => setState("empty")} errorMsg={parseError} fileName={fileName}/>}
     </>
   );

@@ -5,9 +5,9 @@ import { IcLock, IcArrowR, IcHome, IcList, IcImport, IcTag, IcBell } from "../..
 /* ─────────────────────────────────────────────────────────────────
    3. Succès — confirmation + récap + prochaines étapes
    ───────────────────────────────────────────────────────────────── */
-export default function ImportSuccess({ onAgain, txs, fileName }) {
+export default function ImportSuccess({ onAgain, txs, fileName, duplicates = 0 }) {
   const navigate = useNavigate();
-  const count  = txs?.length || 47;
+  const count  = txs ? txs.length : 47;
   const debit  = txs ? txs.filter(t => t.amt < 0).reduce((s, t) => s + t.amt, 0) : -1695;
   const credit = txs ? txs.filter(t => t.amt > 0).reduce((s, t) => s + t.amt, 0) : 2560;
   const name   = fileName || "releve-bnp-avril-2026.pdf";
@@ -131,7 +131,10 @@ export default function ImportSuccess({ onAgain, txs, fileName }) {
             <em>à votre journal.</em>
           </h2>
           <p className="su-hero-s">
-            Le relevé a été lu et classé. Vous pouvez modifier la catégorie
+            Le relevé a été lu et classé.{" "}
+            {duplicates > 0 && <>{duplicates} transaction{duplicates > 1 ? "s" : ""} déjà
+            présente{duplicates > 1 ? "s" : ""} {duplicates > 1 ? "ont été écartées" : "a été écartée"} pour éviter les doublons.{" "}</>}
+            Vous pouvez modifier la catégorie
             de n'importe quelle transaction à tout moment depuis la liste.
           </p>
           <div className="su-hero-meta">
@@ -150,7 +153,7 @@ export default function ImportSuccess({ onAgain, txs, fileName }) {
         <div className="su-stat">
           <div className="su-stat-l">Transactions ajoutées</div>
           <div className="su-stat-v">{count}</div>
-          <div className="su-stat-s">0 doublon · 0 ignorée</div>
+          <div className="su-stat-s">{duplicates} doublon{duplicates > 1 ? "s" : ""} écarté{duplicates > 1 ? "s" : ""}</div>
         </div>
         <div className="su-stat">
           <div className="su-stat-l">Total débits</div>

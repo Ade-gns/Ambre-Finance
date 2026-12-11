@@ -8,7 +8,7 @@ import RulesConfigModal from "./RulesConfigModal";
 /* ─────────────────────────────────────────────────────────────────
    2. Aperçu — table éditable + récap + règle suggérée
    ───────────────────────────────────────────────────────────────── */
-export default function ImportPreview({ onConfirm, onCancel, txs, fileName, fileSize }) {
+export default function ImportPreview({ onConfirm, onCancel, txs, fileName, fileSize, duplicateCount = 0 }) {
   const [autoRules, setAutoRules] = useAutoRules();
   const [categories, setCategories] = useCategories();
   const [catOverrides, setCatOverrides] = useState({});
@@ -233,7 +233,7 @@ export default function ImportPreview({ onConfirm, onCancel, txs, fileName, file
         <div className="ip-tool">
           <button className="ip-btn ghost" onClick={onCancel}>Annuler</button>
           <button className="ip-btn amber" onClick={() => onConfirm(withCat)}>
-            <IcArrowR size={14}/>Importer {review.length} transactions
+            <IcArrowR size={14}/>Importer {review.length - duplicateCount} transactions
           </button>
         </div>
       </div>
@@ -250,7 +250,11 @@ export default function ImportPreview({ onConfirm, onCancel, txs, fileName, file
           <div className="ip-stat-v" style={{ fontSize: 18, paddingTop: 4 }}>
             {review[review.length - 1]?.d || "—"} → {review[0]?.d || "—"}
           </div>
-          <div className="ip-stat-s">{review.length} lignes importées</div>
+          <div className="ip-stat-s">
+            {duplicateCount > 0
+              ? `${review.length - duplicateCount} nouvelles · ${duplicateCount} déjà présente${duplicateCount > 1 ? "s" : ""}, ignorée${duplicateCount > 1 ? "s" : ""}`
+              : `${review.length} lignes importées`}
+          </div>
         </div>
         <div className="ip-stat">
           <div className="ip-stat-l">Total débits</div>

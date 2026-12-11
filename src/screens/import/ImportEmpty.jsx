@@ -282,7 +282,7 @@ export default function ImportEmpty({ onFile, importHistory = [] }) {
                 </div>
                 <div>
                   <div className="ie-hist-file">{h.file}</div>
-                  <div className="ie-hist-meta">{h.date} · {h.period} · {h.size}</div>
+                  <div className="ie-hist-meta">{h.date} · {h.period} · {h.size}{h.dup > 0 ? ` · ${h.dup} doublon${h.dup > 1 ? "s" : ""} écarté${h.dup > 1 ? "s" : ""}` : ""}</div>
                 </div>
                 <span className="ie-hist-tx">{h.tx} tx</span>
                 <div className="ie-hist-act">
@@ -393,7 +393,7 @@ export default function ImportEmpty({ onFile, importHistory = [] }) {
                   <div>
                     <div style={{ fontSize: 13, color: "var(--ink-800)", fontWeight: 500 }}>{h.file}</div>
                     <div style={{ fontSize: 11, color: "var(--ink-500)", marginTop: 2, fontFamily: "var(--font-mono)" }}>
-                      {h.date} · {h.tx} transactions · {h.size}
+                      {h.date} · {h.tx} transactions{h.dup > 0 ? ` (+ ${h.dup} doublon${h.dup > 1 ? "s" : ""} écarté${h.dup > 1 ? "s" : ""})` : ""} · {h.size}
                     </div>
                   </div>
                 </div>
